@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>TSX Dashboard</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #0f172a;
+        color: white;
+        margin: 0;
+        padding: 20px;
+    }
+
+    h1 {
+        text-align: center;
+    }
+
+    #global-status {
+        text-align: center;
+        margin-bottom: 20px;
+        color: #60a5fa;
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+    }
+
+    .card {
+        background: #1e293b;
+        padding: 20px;
+        border-radius: 10px;
+        border: 1px solid #334155;
+    }
+
+    .price {
+        font-size: 28px;
+        font-weight: bold;
+        margin: 10px 0;
+    }
+
+    .up {
+        color: #10b981;
+    }
+
+    .down {
+        color: #ef4444;
+    }
+
+    .neutral {
+        color: #94a3b8;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>Live TSX Dashboard</h1>
+
+<div id="global-status">
+    Loading...
+</div>
+
+<div class="grid" id="watchlist"></div>
+
+<script>
+
+const API_KEY = "YOUR_API_KEY_HERE";
+
+const stocks = {
+    CGX: "Cineplex",
+    PAAS: "Pan American Silver",
+    PPL: "Pembina Pipeline",
+    WELL: "WELL Health",
+    MGA: "Magna International"
+};
+
+const watchlist = document.getElementById("watchlist");
+
+function createCard(ticker, name) {
+
+    return `
+        <div class="card" id="card-${ticker}">
+            <h2>${name}</h2>
+
+            <div>${ticker}.TO</div>
+
+            <div class="price" id="price-${ticker}">
+                Loading...
+            </div>
+
+            <div class="neutral" id="change-${ticker}">
+                Waiting...
+            </div>
+        </div>
+    `;
+}
+
+for (const ticker in stocks) {
+    watchlist.innerHTML += createCard(ticker, stocks[ticker]);
+}
+
+async function fetchStock(ticker) {
+
+    try {
+
+        const response = await fetch(
+            `https://api.twelvedata.com/quote?symbol=${ticker}.TO&apikey=${API_KEY}`
+        );
+
+        const data = await response.json();
+
+        if (data.status === "error") {
+            throw new Error(data.message);
+        }
+
+        const price =
+            parseFloat(data.price || data.close);
+
+        const change =
+            parseFloat(data.change);
+
+        const percent =
+            parseFloat(data.percent_change);
+
+        const priceEl =
+            document.getElementById(`price-${ticker}`);
+
+        const changeEl =
+            document.getElementById(`change-${ticker}`);
+
+        priceEl.innerText =
+            `$${price.toFixed(2)} CAD`;
+
+        const isUp = change >= 0;
+
+        changeEl.className =
+            isUp ? "up" : "down";
+
+        changeEl.innerText =
+            `${isUp ? "▲" : "▼"} ${Math.abs(change).toFixed(2)} (${percent.toFixed(2)}%)`;
+
+    } catch (err) {
+
+        console.error(err);
+
+        document.getElementById(`price-${ticker}`).innerText =
+            "Error";
+
+        document.getElementById(`change-${ticker}`).innerText =
+            "API failed";
+    }
+}
+
+async function loadAllStocks() {
+
+    document.getElementById("global-status").innerText =
+        "Updating stocks...";
+
+    for (const ticker in stocks) {
+
+        await fetchStock(ticker);
+
+        await new Promise(resolve =>
+            setTimeout(resolve, 12000)
+        );
+    }
+
+    document.getElementById("global-status").innerText =
+        "Update complete";
+}
+
+loadAllStocks();
+
+</script>
+
+</body>
+</html>
